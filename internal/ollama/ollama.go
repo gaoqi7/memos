@@ -56,11 +56,16 @@ func NewClient(cfg Config) (*Client, error) {
 }
 
 type generateRequest struct {
-	Model       string   `json:"model"`
-	Prompt      string   `json:"prompt"`
-	System      string   `json:"system,omitempty"`
-	Stream      bool     `json:"stream"`
-	Temperature *float64 `json:"temperature,omitempty"`
+	Model   string          `json:"model"`
+	Prompt  string          `json:"prompt"`
+	System  string          `json:"system,omitempty"`
+	Stream  bool            `json:"stream"`
+	Think   bool            `json:"think"`
+	Options generateOptions `json:"options"`
+}
+
+type generateOptions struct {
+	Temperature float64 `json:"temperature"`
 }
 
 type generateResponse struct {
@@ -69,13 +74,15 @@ type generateResponse struct {
 }
 
 func (c *Client) Complete(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
-	temperature := 0.2
 	requestBody, err := json.Marshal(generateRequest{
-		Model:       c.model,
-		System:      systemPrompt,
-		Prompt:      userPrompt,
-		Stream:      false,
-		Temperature: &temperature,
+		Model:  c.model,
+		System: systemPrompt,
+		Prompt: userPrompt,
+		Stream: false,
+		// Reasoning models (qwen3, etc.) otherwise "think" first: ~100x slower
+		// for short grammar/rewrite tasks. Non-reasoning models ignore it.
+		Think:   false,
+		Options: generateOptions{Temperature: 0.2},
 	})
 	if err != nil {
 		return "", errors.Wrap(err, "failed to marshal ollama request")
